@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Database } from '@/lib/supabaseClient'
-import { sendOverdueReminderEmail } from '@/lib/emailSender'
 
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get('authorization')
@@ -17,16 +16,12 @@ export async function GET(request: NextRequest) {
   const db = Database.system()
 
   let payments
-  let students
   try {
-    ;[payments, students] = await Promise.all([
-      db.getPayments(),
-      db.getStudents(),
-    ])
+    payments = await db.getPayments()
   } catch (err) {
     console.error('[CRON ERROR] database query failed:', err)
     return NextResponse.json(
-      { success: false, error: 'Failed to fetch overdue students' },
+      { success: false, error: 'Failed to fetch payments' },
       { status: 500 }
     )
   }
@@ -61,73 +56,17 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const overduePayments = payments.filter((p) => p.status === 'overdue')
-
-  let emailsSent = 0
-  let successCount = 0
-  let failureCount = 0
-  const remindedPaymentIds: string[] = []
-
-  for (const payment of overduePayments) {
-    // NOTE: payment.studentId comes from Airtable's student_id field, which predates the
-    // `branch` column and may not reliably match a student record — see claude.md §9 and
-    // scripts/backfill-branch.js. A payment that fails this join is skipped, not guessed.
-    const student = students.find((s) => s.id === payment.studentId)
-    if (!student) {
-      console.error(`[CRON ERROR] Student not found for payment ${payment.id}`)
-      failureCount++
-      continue
-    }
-
-    // This cron only sends email. A student added without one is reminded from the
-    // dashboard (Remind button → WhatsApp) instead.
-    if (!student.email) {
-      console.log(`[CRON SKIP] no email for student ${student.id}`)
-      continue
-    }
-
-    const daysOverdue = Math.max(
-      0,
-      Math.floor((Date.now() - new Date(payment.dueDate).getTime()) / (1000 * 60 * 60 * 24))
-    )
-
-    try {
-      await sendOverdueReminderEmail(student.email, student.name, payment.amountDue, daysOverdue)
-      emailsSent++
-      remindedPaymentIds.push(payment.id)
-
-      console.log(`[REMINDER SENT] { studentId: '${student.id}', studentName: '${student.name}' }`)
-      successCount++
-    } catch (err) {
-      console.error(`[CRON ERROR] Failed for student ${student.name}:`, err)
-      failureCount++
-    }
-  }
-
-  // Stamped in one batched write after the loop — this ran once per overdue payment per day
-  // and was the single largest consumer of the Airtable monthly request quota.
-  if (remindedPaymentIds.length > 0) {
-    try {
-      await db.markRemindersSent(remindedPaymentIds, { reminderSentAt: timestamp })
-    } catch (err) {
-      console.error('[CRON ERROR] Failed to record reminder_sent_at:', err)
-    }
-  }
-
-  const totalProcessed = overduePayments.length
+  // Fee reminders are turned off (2026-12-08). This cron now only flips pending dues to
+  // overdue after the 8th; it sends no email or WhatsApp.
   const duration = Date.now() - startTime
 
   console.log(
-    `[CRON COMPLETED] { totalProcessed: ${totalProcessed}, newlyMarkedOverdue: ${newlyMarkedOverdue}, emailsSent: ${emailsSent}, duration: ${duration}ms }`
+    `[CRON COMPLETED] { newlyMarkedOverdue: ${newlyMarkedOverdue}, duration: ${duration}ms }`
   )
 
   return NextResponse.json({
     success: true,
-    remindersProcessed: totalProcessed,
     newlyMarkedOverdue,
-    emailsSent,
-    successCount,
-    failureCount,
     timestamp,
   })
 }

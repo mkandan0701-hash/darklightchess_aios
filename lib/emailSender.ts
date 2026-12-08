@@ -6,6 +6,10 @@ interface EmailResult {
 }
 
 async function dispatch(to: string, toName: string | undefined, subject: string, body: string): Promise<EmailResult> {
+  if (process.env.EMAIL_AUTOMATION_ENABLED !== 'true') {
+    console.log('[EMAIL DISABLED] would send to', to, '- Subject:', subject)
+    return { success: true }
+  }
   const result = await GmailClient.sendEmail({ to, toName, subject, body })
   if (!result.success) {
     console.error('[EMAIL FAILED]', { to, subject, error: result.error })

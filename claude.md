@@ -53,7 +53,7 @@ All 6 automation workflows are **built and live**. This is not a greenfield proj
 | `/api/leads/convert` | POST | Lead → Student; student inherits the lead's branch | session, scope-asserted |
 | `/api/mark-paid` | POST | Mark paid (student- or payment-driven) + receipt email/WhatsApp | session, scope-asserted |
 | `/api/mark-unpaid` | POST | Revert to pending (student- or payment-driven) | session, scope-asserted |
-| `/api/send-reminder` | POST | Overdue reminder email/WhatsApp | session, scope-asserted |
+| `/api/send-reminder` | POST | **Disabled 2026-12-08** — always 403 "Fee reminders are turned off" | session, scope-asserted |
 | `/api/payment-link` | POST | Razorpay invoice + email/WhatsApp | session, scope-asserted |
 | `/api/schedule-demo` | POST | Google Meet event + confirmations | session, scope-asserted |
 | `/api/communications/email` | POST | Send an email | session |
@@ -62,7 +62,7 @@ All 6 automation workflows are **built and live**. This is not a greenfield proj
 | `/api/settings/status` | GET | Which integrations are configured | **superadmin** |
 | `/api/webhooks/lead-capture` | POST | External form → lead + coach assign + welcome | per-branch shared secret |
 | `/api/webhooks/payment` | POST | Razorpay payment → enroll + receipt | Razorpay HMAC |
-| `/api/cron/daily-reminders` | GET | 09:00 daily overdue sweep | `Bearer CRON_SECRET` |
+| `/api/cron/daily-reminders` | GET | 09:00 daily: marks pending dues overdue after the 8th. Sends no reminders (off since 2026-12-08) | `Bearer CRON_SECRET` |
 | `/api/cron/monthly-reset` | GET | 09:00 on the 1st: new Payment due per student, `payment_status` → pending | `Bearer CRON_SECRET` |
 
 ### Workflows
@@ -73,7 +73,7 @@ All 6 automation workflows are **built and live**. This is not a greenfield proj
 | 2 | Demo scheduling + Google Meet | `/api/schedule-demo` | live |
 | 3 | Payment link generation | `/api/payment-link` | live |
 | 4 | Payment received processing | `/api/webhooks/payment` | live |
-| 5 | Daily overdue reminders | `/api/cron/daily-reminders` | live (`vercel.json` cron) |
+| 5 | Daily overdue reminders | `/api/cron/daily-reminders` | **reminders off** (2026-12-08); cron only marks overdue |
 | 6 | Monthly billing reset | `/api/cron/monthly-reset` | live (`vercel.json` cron) |
 
 ---
@@ -248,6 +248,7 @@ rows point at nothing. Every write throws on a database error; nothing logs and 
 | `COACH_BRANCH_MAP` | no | JSON `coach name → branch id`, used by the backfill script |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | | payments |
 | `GMAIL_USER` / `GMAIL_APP_PASSWORD` | | outbound email |
+| `EMAIL_AUTOMATION_ENABLED` | no | Must be `true` for `lib/emailSender.ts` to send any automated email (welcome, receipts, reminders, demo, payment link). Unset = off (2026-11-26); logs `[EMAIL DISABLED]`. Fee reminders (email + WhatsApp, cron and the /payments Remind button) were removed separately on 2026-12-08 — restore from git history to bring them back. The manual `/communications` composer is unaffected. |
 | `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_WHATSAPP_FROM` | | WhatsApp |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_REDIRECT_URI` / `GOOGLE_REFRESH_TOKEN` / `GOOGLE_CALENDAR_ID` | | Meet links |
 | `CRON_SECRET` | | Vercel cron auth |

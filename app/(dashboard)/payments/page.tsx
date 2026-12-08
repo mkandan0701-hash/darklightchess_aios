@@ -85,35 +85,6 @@ export default function PaymentsPage() {
     }
   }
 
-  const handleSendReminder = async (payment: Payment) => {
-    setActionLoading(payment.id)
-    try {
-      const student = students.find((s) => s.id === payment.studentId)
-      const res = await fetch('/api/send-reminder', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          paymentId: payment.id,
-          studentName: payment.studentName,
-          parentEmail: student?.email,
-          parentPhone: student?.phone,
-          amountDue: payment.amountDue,
-          dueDate: payment.dueDate,
-        }),
-      })
-      const result = await res.json() as { success?: boolean; error?: string }
-      if (!res.ok || !result.success) {
-        alert(result.error ?? 'Failed to send reminder')
-        return
-      }
-      alert(`Reminder sent to ${payment.studentName}`)
-    } catch {
-      alert('Failed to send reminder. Please try again.')
-    } finally {
-      setActionLoading(null)
-    }
-  }
-
   const handleMarkUnpaid = async (payment: Payment) => {
     setActionLoading(payment.id)
     try {
@@ -229,16 +200,6 @@ export default function PaymentsPage() {
         <div className="flex items-center gap-2">
           {row.status !== 'paid' && (
             <>
-              <button
-                className="btn-sm bg-warning text-white hover:opacity-80 disabled:opacity-50"
-                disabled={actionLoading === row.id}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  handleSendReminder(row)
-                }}
-              >
-                {actionLoading === row.id ? 'Sending...' : 'Remind'}
-              </button>
               <button
                 className="btn-sm bg-success text-white hover:opacity-80 disabled:opacity-50"
                 disabled={actionLoading === row.id}

@@ -237,9 +237,6 @@ export default function DashboardPage() {
           <Link href="/leads" className="btn-primary">
             + Add New Lead
           </Link>
-          <Link href="/communications" className="btn-outline">
-            Send Payment Reminders
-          </Link>
           <Link href="/analytics" className="btn-outline">
             View Analytics
           </Link>
